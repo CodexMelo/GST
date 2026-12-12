@@ -1,0 +1,11 @@
+{
+  "name": "gst",
+  "author": "GST",
+  "flags": ["root"],
+  "api_version": 1,
+  "publish": {
+    "tags": ["subtitle", "translation", "audio"],
+    "description": "Captura áudio do jogo, reconhece fala, traduz e exibe legendas em tempo real (offline).",
+    "version": "0.1.0"
+  }
+}

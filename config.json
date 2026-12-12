@@ -1,0 +1,73 @@
+{
+  "recognition": {
+    "source_language": "auto",
+    "whisper_model": "base",
+    "compute_type": null,
+    "device": null,
+    "beam_size": 1,
+    "vad_filter": true,
+    "min_seconds": 1.5,
+    "max_seconds": 4.0,
+    "silence_rms": 0.01,
+    "silence_seconds": 0.8
+  },
+  "audio": {
+    "device_name": "Alto-falantes (High Definition Audio Device)",
+    "sample_rate": 16000,
+    "chunk_seconds": 0.5,
+    "buffer_seconds": 30.0
+  },
+  "translation": {
+    "target_language": "pt",
+    "model_name": "facebook/nllb-200-distilled-600M",
+    "device": null,
+    "max_length": 256,
+    "beam_size": 1
+  },
+  "overlay": {
+    "font_size": 24,
+    "text_color": "#FFFFFF",
+    "outline_color": "#000000",
+    "background_color": "#000000",
+    "background_alpha": 0.5,
+    "position": "bottom",
+    "x": null,
+    "y": null,
+    "max_lines": 2,
+    "duration_ms": 4000,
+    "enabled": true
+  },
+  "hotkeys": {
+    "toggle_overlay": "Ctrl+Shift+O",
+    "start_capture": "Ctrl+Shift+S",
+    "stop_capture": "Ctrl+Shift+X"
+  },
+  "app": {
+    "autostart": true,
+    "hide_main_window": false,
+    "models_path": null,
+    "history_enabled": true,
+    "global_hotkeys": true
+  },
+  "ocr": {
+    "enabled": true,
+    "engine": "rapidocr",
+    "interval": 0.5,
+    "regions": [
+      {
+        "name": "Região 1",
+        "x": 404,
+        "y": 844,
+        "w": 1113,
+        "h": 168,
+        "enabled": true
+      }
+    ],
+    "min_change_threshold": 0.03,
+    "min_confidence": 0.4,
+    "min_chars": 2,
+    "min_text_height": 5,
+    "max_text_height": 300,
+    "source_language": "auto"
+  }
+}

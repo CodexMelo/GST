@@ -1,0 +1,12 @@
+# Requer Python 3.11 a 3.13 (3.14+ nao suportado: onnxruntime nao possui wheels)
+# Linux: pulseaudio ou pipewire + python3-dev (para soundcard)
+PySide6>=6.6
+soundcard>=0.4.4
+faster-whisper>=1.0
+onnxruntime>=1.14,<2
+transformers>=4.40
+torch>=2.1
+psutil>=5.9
+numpy>=1.24
+pynput>=1.7        # atalhos globais (opcional; sem ele os atalhos só valem com a janela em foco)
+# opcional: pyinstaller>=6.0
