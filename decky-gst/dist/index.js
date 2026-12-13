@@ -164,6 +164,8 @@ function Content() {
     const [position, setPosition] = SP_REACT.useState("bottom");
     const [opacity, setOpacity] = SP_REACT.useState(55);
     const [gameLang, setGameLang] = SP_REACT.useState("auto");
+    const [voiceOnly, setVoiceOnly] = SP_REACT.useState(false);
+    const [showDonate, setShowDonate] = SP_REACT.useState(false);
     SP_REACT.useEffect(() => {
         (async () => {
             try {
@@ -175,6 +177,7 @@ function Content() {
                 setPosition(st.overlay_position || "bottom");
                 setOpacity(Math.round((st.overlay_opacity ?? 0.55) * 100));
                 setGameLang(st.ocr_source_language || "auto");
+                setVoiceOnly(st.ocr_trigger === "voice");
                 if (st.status)
                     live.status = st.status;
                 if (st.last_subtitle)
@@ -284,13 +287,10 @@ function Content() {
                                     return;
                                 }
                                 onToggleOcr();
-                            }, children: s.ocrRunning ? "Parar OCR" : "Iniciar OCR" }) }), regions.map((r, i) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { label: `${r.name}: ${r.x},${r.y} · ${r.w}×${r.h}`, onClick: () => run(async () => {
+                            }, children: s.ocrRunning ? "Parar OCR" : "Iniciar OCR" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Ler s\u00F3 quando houver voz", description: "O \u00E1udio detecta a fala e o OCR traduz a legenda do jogo. Gasta bem menos CPU; n\u00E3o l\u00EA textos sem voz (menus).", checked: voiceOnly, onChange: (v) => { setVoiceOnly(v); setOption("ocr", "trigger", v ? "voice" : "always").catch(toastErr); } }) }), regions.map((r, i) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { label: `${r.name}: ${r.x},${r.y} · ${r.w}×${r.h}`, onClick: () => run(async () => {
                                 await ocrRemoveRegion(i);
                                 await refreshRegions();
-                            }), children: "Remover" }) }, i))), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => {
-                                DFL.Navigation.CloseSideMenus();
-                                DFL.Navigation.Navigate(REGION_ROUTE);
-                            }, children: "Selecionar \u00E1rea na tela (toque)" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Ajuste manual", description: "Definir a \u00E1rea com controles deslizantes", checked: editRegion, onChange: setEditRegion }) }), editRegion && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "X", value: rx, min: 0, max: SCREEN_W - 20, step: 10, showValue: true, onChange: (v) => { setRx(v); if (rw > SCREEN_W - v)
+                            }), children: "Remover" }) }, i))), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => openRegionPicker(), children: "Selecionar \u00E1rea na tela (toque)" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Ajuste manual", description: "Definir a \u00E1rea com controles deslizantes", checked: editRegion, onChange: setEditRegion }) }), editRegion && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "X", value: rx, min: 0, max: SCREEN_W - 20, step: 10, showValue: true, onChange: (v) => { setRx(v); if (rw > SCREEN_W - v)
                                         setRw(SCREEN_W - v); } }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "Y", value: ry, min: 0, max: SCREEN_H - 20, step: 10, showValue: true, onChange: (v) => { setRy(v); if (rh > SCREEN_H - v)
                                         setRh(SCREEN_H - v); } }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "Largura", value: rw, min: 20, max: SCREEN_W - rx, step: 10, showValue: true, onChange: setRw }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.SliderField, { label: "Altura", value: rh, min: 20, max: SCREEN_H - ry, step: 10, showValue: true, onChange: setRh }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => run(async () => {
                                         setEditRegion(false);
@@ -298,7 +298,7 @@ function Content() {
                                         if (!r?.ok)
                                             toaster.toast({ title: "OCR", body: r?.message ?? "erro" });
                                         await refreshRegions();
-                                    }), children: "Adicionar regi\u00E3o" }) })] }))] }), SP_JSX.jsxs(DFL.PanelSection, { title: "Ajuda", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => run(async () => {
+                                    }), children: "Adicionar regi\u00E3o" }) })] }))] }), SP_JSX.jsxs(DFL.PanelSection, { title: "Ajuda", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx("div", { style: { fontSize: 12, opacity: 0.7, textAlign: "center", width: "100%" }, children: "GST \u2013 Game Subtitle Translator \u00B7 Criado por Yggdrasi_Melo" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => setShowDonate(!showDonate), children: showDonate ? "Fechar" : "Apoiar o GST (doação voluntária)" }) }), showDonate && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsxs(DFL.Focusable, { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 6, width: "100%", fontSize: 12 }, children: [SP_JSX.jsx("div", { style: { textAlign: "center", opacity: 0.85 }, children: "O GST \u00E9 gratuito. Se ele te ajudou, qualquer valor \u00E9 bem-vindo, mas n\u00E3o \u00E9 obrigat\u00F3rio." }), SP_JSX.jsx("div", { style: { fontWeight: "bold" }, children: "Pix (aponte a c\u00E2mera do banco)" }), SP_JSX.jsx("img", { src: PIX_QR, style: { width: 170, height: 170, imageRendering: "pixelated", borderRadius: 6 } }), SP_JSX.jsxs("div", { children: ["Chave Pix: ", PIX_KEY] }), SP_JSX.jsx("div", { style: { fontWeight: "bold", marginTop: 6 }, children: "PayPal" }), SP_JSX.jsx("div", { children: PAYPAL_EMAIL })] }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => run(async () => {
                                 setDiag(["Testando..."]);
                                 const d = await diagnose();
                                 setDiag(d?.lines ?? ["Sem resposta"]);
@@ -306,6 +306,26 @@ function Content() {
 }
 // ---------------- Seleção de área por toque ----------------
 const REGION_ROUTE = "/gst-region";
+// Doação voluntária (o GST é e continua gratuito)
+const PIX_KEY = "vmsmelo100@gmail.com";
+const PAYPAL_EMAIL = "melovnicius31@gmail.com";
+// QR do Pix "copia e cola" (BR Code estático, sem valor fixo)
+const PIX_QR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPUAAAD1AQAAAACgyo7IAAACu0lEQVR42u2ZMa6cQBBEe01AyBHmJnAxpEXiYnCTOcKGE6xoV9WwluXgW7JkqYJPwOcvSaumu/p1E/nl1eL7/V/eHxExXjHUmKeseU17HTPfBT9HaT/i6+t/v488EabiGy/Gd8Qz2zztqSAd4ntFGY9p4036bdGC8R2x2sR3vqDa436ikgzXKb7ckYvTO+KRuC3S1CQ+5t+h5+ldkH9DtoW/meSf6vd8reWPm0v96jpYFUtSP4iIQ95K9x+L/AucpeqX+dfrY0+8e6bF+a7RHrnXzNfKdIR+M0RsLBKP+AoKdkhZC0yGQeKG3yz0O3NTEVcFlBfC1Umjp3icLxsuBRuT+gX8JRYeN9qdQ3wXtEL+bfHhg63QCVHYHvl3IvXUNVAQa1E5N6ajUf71qFgklUpSP5zv6REfjxGpx66GgJiELBLoN5vkHzHgQZMmZNH6oCRb72zCpx+vQ6TqxE+VbkVOpoe/qNOyf/RL+beVZsMHbz0wCVc+sP/y78OnPlJ8f5H/2E7EzwJXD3/urEw++P3JxV869e0VBbuSn6N0kiakutQvum6VyYj/6DnE/fTQD7U6dyCNG1LZiVkkJnxf5cqd7wkx6nQanEzmN4yWEIwQ2G4RN5/+If9DfMg/JOGsSulOs3v430qtyPeceokzo5hwseE/Laz6pBk81Y6m4cMvMkFN5cJB8Z8LnwINcqQ/d1LQjf7XTPhPCz9S8yiIZusY6Tku84eOVk1YfMCpUrjVTPiPbUImM3J1ICVbiKS5yfKYj7Ta7fzHTYf8hT05ffZXHMi7kijdm1/CZv8nql/ys9Vdfu18bfanQ80PPzP/pN+QRvvxm/ru/d/bhv/694X+jz59bCEI1EziE1/fildRPa05mo2/8PsRVNPWivoVLbHSZf/H+tXUdvUmvPOQkyaz2/jf9/fTf3z/E5wgWvsYEsWdAAAAAElFTkSuQmCC";
+// A foto do jogo precisa ser tirada ANTES de abrir a tela de seleção: com ela
+// aberta, o jogo sai de foco e a captura vem preta (ou branca).
+let pendingShot = null;
+async function openRegionPicker(wait = 0) {
+    if (wait)
+        await new Promise((r) => setTimeout(r, wait));
+    try {
+        pendingShot = await snapshot();
+    }
+    catch (e) {
+        pendingShot = { ok: false, message: String(e?.message ?? e) };
+    }
+    DFL.Navigation.CloseSideMenus();
+    DFL.Navigation.Navigate(REGION_ROUTE);
+}
 function RegionPicker() {
     const [img, setImg] = SP_REACT.useState(null);
     const [err, setErr] = SP_REACT.useState(null);
@@ -313,26 +333,19 @@ function RegionPicker() {
     const start = SP_REACT.useRef(null);
     const box = SP_REACT.useRef(null);
     const [dragging, setDragging] = SP_REACT.useState(false);
-    const load = async () => {
-        setErr(null);
-        setImg(null);
-        setRect(null);
-        // espera o menu fechar para a foto não sair com ele
-        await new Promise((r) => setTimeout(r, 400));
-        try {
-            const r = await snapshot();
-            if (r?.ok && r.image)
-                setImg(r.image);
-            else
-                setErr(r?.message ?? "Falha ao capturar a tela");
-        }
-        catch (e) {
-            setErr(String(e?.message ?? e));
-        }
-    };
     SP_REACT.useEffect(() => {
-        load();
+        const r = pendingShot;
+        pendingShot = null;
+        if (r?.ok && r.image)
+            setImg(r.image);
+        else
+            setErr(r?.message ?? "Falha ao capturar a tela");
     }, []);
+    // nova foto: volta ao jogo, espera ele aparecer, fotografa e reabre
+    const load = () => {
+        DFL.Navigation.NavigateBack();
+        openRegionPicker(900);
+    };
     // posição do dedo/mouse em coordenadas da tela do Deck (1280x800)
     const toScreen = (e) => {
         const b = box.current.getBoundingClientRect();

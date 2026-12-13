@@ -6,8 +6,14 @@ try:  # prioridade baixa: o jogo sempre vem primeiro (evita travadas)
     _os.nice(10)
 except Exception:
     pass
+try:
+    # SCHED_IDLE: o worker (e todas as threads que ele criar depois) só usa CPU
+    # que o jogo deixou livre — o jogo nunca espera pelo OCR/tradução.
+    _os.sched_setscheduler(0, _os.SCHED_IDLE, _os.sched_param(0))
+except Exception:
+    pass
 for _v in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
-    _os.environ.setdefault(_v, "2")
+    _os.environ.setdefault(_v, "3")
 
 import json
 import os
@@ -185,12 +191,14 @@ def cmd_get_state():
         "overlay_font_size": settings.get("decky", "overlay_font_size", default=26),
         "overlay_position": settings.get("decky", "overlay_position", default="bottom"),
         "overlay_opacity": settings.get("decky", "overlay_opacity", default=0.55),
+        "ocr_trigger": settings.get("ocr", "trigger", default="always"),
     }
 
 def cmd_set_option(section, key, value):
     allowed = {("decky", "toast_subtitles"), ("decky", "subtitle_mode"), ("decky", "overlay_font_size"),
                ("decky", "overlay_position"), ("decky", "overlay_opacity"),
-               ("ocr", "interval"), ("ocr", "source_language"), ("recognition", "source_language")}
+               ("ocr", "interval"), ("ocr", "source_language"), ("ocr", "trigger"),
+               ("recognition", "source_language")}
     if (section, key) not in allowed:
         return {"ok": False, "message": "Opção não permitida"}
     settings.set(section, key, value=value)
@@ -200,6 +208,8 @@ def cmd_set_option(section, key, value):
                            opacity=settings.get("decky", "overlay_opacity", default=0.55))
     if key == "subtitle_mode" and value != "overlay" and _overlay is not None:
         _overlay.hide()
+    if section == "ocr" and key == "trigger":
+        _apply_ocr_trigger()  # vale na hora, com o OCR ligado
     return {"ok": True}
 
 def cmd_overlay_preview():
@@ -216,12 +226,12 @@ def cmd_snapshot():
     import base64, io
     from PIL import Image
     from gst.ocr.x11_grab import get_grabber, SCREEN_W, SCREEN_H
-    from gst.ocr.pipewire_grab import get_pipewire_grabber
-    pw = get_pipewire_grabber()
-    frame = pw.frame() if pw is not None else None
+    from gst.ocr.gamescope_grab import get_gamescope_grabber
+    gs = get_gamescope_grabber()
+    frame = gs.frame(max_age=0) if gs is not None else None
+    if frame is not None and float(frame[::8, ::8].std()) < 4:
+        frame = None  # quadro vazio (jogo carregando): tenta a janela
     if frame is not None:  # tela exatamente como aparece (qualquer tipo de jogo)
-        if not _ocr_running:
-            pw.close()
         out = io.BytesIO()
         Image.fromarray(frame, "RGB").save(out, "JPEG", quality=70)
         return {"ok": True, "width": SCREEN_W, "height": SCREEN_H,
@@ -235,6 +245,9 @@ def cmd_snapshot():
     g._target, g._target_time = t, __import__("time").time()
     _, _, ww, wh = t
     arr = g.grab(0, 0, SCREEN_W, SCREEN_H)  # janela inteira
+    if arr is None or float(arr[::8, ::8].std()) < 4:
+        return {"ok": False, "message": "A foto veio vazia (preta/branca). Desligue a Gravação de jogo "
+                "do Steam (ela ocupa a captura), deixe o jogo na tela e tente de novo."}
     img = Image.fromarray(arr, "RGB")
     scale = min(SCREEN_W / ww, SCREEN_H / wh)
     dw, dh = max(1, round(ww * scale)), max(1, round(wh * scale))
@@ -271,18 +284,15 @@ def cmd_diag():
     except Exception as e:
         lines.append(f"ERRO áudio: {str(e)[:120]}")
     try:
-        from gst.ocr.pipewire_grab import get_pipewire_grabber, find_gamescope_node
-        pw = get_pipewire_grabber()
-        node = find_gamescope_node() if pw is not None else None
-        f = pw.frame() if node is not None else None
+        from gst.ocr.gamescope_grab import get_gamescope_grabber
+        gs = get_gamescope_grabber()
+        f = gs.frame(max_age=0) if gs is not None else None
         if f is not None:
-            lines.append(f"Tela (PipeWire): OK {f.shape[1]}x{f.shape[0]}, nó {node}")
-            if not _ocr_running:
-                pw.close()
+            lines.append(f"Tela (gamescope): OK {f.shape[1]}x{f.shape[0]}")
         else:
-            lines.append("Tela (PipeWire): indisponível — usando a janela X11")
+            lines.append("Tela (gamescope): indisponível — usando a janela X11")
     except Exception as e:
-        lines.append(f"Tela (PipeWire): {str(e)[:100]}")
+        lines.append(f"Tela (gamescope): {str(e)[:100]}")
     try:
         from gst.ocr.x11_grab import get_grabber
         g = get_grabber()
@@ -344,10 +354,28 @@ def cmd_ocr_start():
     try:
         ocr_pipeline.start()
         _ocr_running = True
+        _apply_ocr_trigger()
         return {"ok": True, "message": "OCR iniciado"}
     except Exception as e:
         on_error(e)
         return {"ok": False, "message": str(e)}
+
+_voice = None  # detector de voz do modo "OCR só quando houver voz"
+
+def _apply_ocr_trigger():
+    """Liga/desliga o detector de voz conforme a opção ocr.trigger."""
+    global _voice
+    want = _ocr_running and settings.get("ocr", "trigger", default="always") == "voice"
+    if want and _voice is None:
+        from gst.audio_capture.voice_detector import VoiceDetector
+        dev = settings.get("audio", "device_name", default=None)
+        _voice = VoiceDetector(device_name=dev, on_status=on_status)
+        _voice.start()
+    elif not want and _voice is not None:
+        _voice.stop()
+        _voice = None
+    if ocr_pipeline is not None:
+        ocr_pipeline.gate = _voice.active if _voice is not None else None
 
 def cmd_ocr_stop():
     global _ocr_running
@@ -357,6 +385,7 @@ def cmd_ocr_stop():
         except Exception as e:
             on_error(e)
     _ocr_running = False
+    _apply_ocr_trigger()
     if _overlay is not None and not _is_running():
         _overlay.hide()
     return {"ok": True, "message": "OCR parado"}

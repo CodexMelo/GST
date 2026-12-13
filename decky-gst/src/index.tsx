@@ -40,6 +40,7 @@ type State = {
   overlay_position: string;
   overlay_opacity: number;
   ocr_source_language: string;
+  ocr_trigger?: string;
 };
 type Mode = "overlay" | "toast" | "panel";
 type Result = { ok: boolean; message?: string };
@@ -129,6 +130,8 @@ function Content() {
   const [position, setPosition] = useState("bottom");
   const [opacity, setOpacity] = useState(55);
   const [gameLang, setGameLang] = useState("auto");
+  const [voiceOnly, setVoiceOnly] = useState(false);
+  const [showDonate, setShowDonate] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -141,6 +144,7 @@ function Content() {
         setPosition(st.overlay_position || "bottom");
         setOpacity(Math.round((st.overlay_opacity ?? 0.55) * 100));
         setGameLang(st.ocr_source_language || "auto");
+        setVoiceOnly(st.ocr_trigger === "voice");
         if (st.status) live.status = st.status;
         if (st.last_subtitle) live.subtitle = st.last_subtitle;
         if (st.last_lang) live.lang = st.last_lang;
@@ -360,6 +364,12 @@ function Content() {
             {s.ocrRunning ? "Parar OCR" : "Iniciar OCR"}
           </ButtonItem>
         </PanelSectionRow>
+        <PanelSectionRow>
+          <ToggleField label="Ler só quando houver voz"
+            description="O áudio detecta a fala e o OCR traduz a legenda do jogo. Gasta bem menos CPU; não lê textos sem voz (menus)."
+            checked={voiceOnly}
+            onChange={(v) => { setVoiceOnly(v); setOption("ocr", "trigger", v ? "voice" : "always").catch(toastErr); }} />
+        </PanelSectionRow>
         {regions.map((r, i) => (
           <PanelSectionRow key={i}>
             <ButtonItem
@@ -376,10 +386,7 @@ function Content() {
           </PanelSectionRow>
         ))}
         <PanelSectionRow>
-          <ButtonItem layout="below" onClick={() => {
-            Navigation.CloseSideMenus();
-            Navigation.Navigate(REGION_ROUTE);
-          }}>
+          <ButtonItem layout="below" onClick={() => openRegionPicker()}>
             Selecionar área na tela (toque)
           </ButtonItem>
         </PanelSectionRow>
@@ -424,6 +431,30 @@ function Content() {
 
       <PanelSection title="Ajuda">
         <PanelSectionRow>
+          <div style={{ fontSize: 12, opacity: 0.7, textAlign: "center", width: "100%" }}>
+            GST – Game Subtitle Translator · Criado por Yggdrasi_Melo
+          </div>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ButtonItem layout="below" onClick={() => setShowDonate(!showDonate)}>
+            {showDonate ? "Fechar" : "Apoiar o GST (doação voluntária)"}
+          </ButtonItem>
+        </PanelSectionRow>
+        {showDonate && (
+          <PanelSectionRow>
+            <Focusable style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, width: "100%", fontSize: 12 }}>
+              <div style={{ textAlign: "center", opacity: 0.85 }}>
+                O GST é gratuito. Se ele te ajudou, qualquer valor é bem-vindo, mas não é obrigatório.
+              </div>
+              <div style={{ fontWeight: "bold" }}>Pix (aponte a câmera do banco)</div>
+              <img src={PIX_QR} style={{ width: 170, height: 170, imageRendering: "pixelated", borderRadius: 6 }} />
+              <div>Chave Pix: {PIX_KEY}</div>
+              <div style={{ fontWeight: "bold", marginTop: 6 }}>PayPal</div>
+              <div>{PAYPAL_EMAIL}</div>
+            </Focusable>
+          </PanelSectionRow>
+        )}
+        <PanelSectionRow>
           <ButtonItem
             layout="below"
             onClick={() =>
@@ -454,6 +485,27 @@ function Content() {
 // ---------------- Seleção de área por toque ----------------
 const REGION_ROUTE = "/gst-region";
 
+// Doação voluntária (o GST é e continua gratuito)
+const PIX_KEY = "vmsmelo100@gmail.com";
+const PAYPAL_EMAIL = "melovnicius31@gmail.com";
+// QR do Pix "copia e cola" (BR Code estático, sem valor fixo)
+const PIX_QR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPUAAAD1AQAAAACgyo7IAAACu0lEQVR42u2ZMa6cQBBEe01AyBHmJnAxpEXiYnCTOcKGE6xoV9WwluXgW7JkqYJPwOcvSaumu/p1E/nl1eL7/V/eHxExXjHUmKeseU17HTPfBT9HaT/i6+t/v488EabiGy/Gd8Qz2zztqSAd4ntFGY9p4036bdGC8R2x2sR3vqDa436ikgzXKb7ckYvTO+KRuC3S1CQ+5t+h5+ldkH9DtoW/meSf6vd8reWPm0v96jpYFUtSP4iIQ95K9x+L/AucpeqX+dfrY0+8e6bF+a7RHrnXzNfKdIR+M0RsLBKP+AoKdkhZC0yGQeKG3yz0O3NTEVcFlBfC1Umjp3icLxsuBRuT+gX8JRYeN9qdQ3wXtEL+bfHhg63QCVHYHvl3IvXUNVAQa1E5N6ajUf71qFgklUpSP5zv6REfjxGpx66GgJiELBLoN5vkHzHgQZMmZNH6oCRb72zCpx+vQ6TqxE+VbkVOpoe/qNOyf/RL+beVZsMHbz0wCVc+sP/y78OnPlJ8f5H/2E7EzwJXD3/urEw++P3JxV869e0VBbuSn6N0kiakutQvum6VyYj/6DnE/fTQD7U6dyCNG1LZiVkkJnxf5cqd7wkx6nQanEzmN4yWEIwQ2G4RN5/+If9DfMg/JOGsSulOs3v430qtyPeceokzo5hwseE/Laz6pBk81Y6m4cMvMkFN5cJB8Z8LnwINcqQ/d1LQjf7XTPhPCz9S8yiIZusY6Tku84eOVk1YfMCpUrjVTPiPbUImM3J1ICVbiKS5yfKYj7Ta7fzHTYf8hT05ffZXHMi7kijdm1/CZv8nql/ys9Vdfu18bfanQ80PPzP/pN+QRvvxm/ru/d/bhv/694X+jz59bCEI1EziE1/fildRPa05mo2/8PsRVNPWivoVLbHSZf/H+tXUdvUmvPOQkyaz2/jf9/fTf3z/E5wgWvsYEsWdAAAAAElFTkSuQmCC";
+
+// A foto do jogo precisa ser tirada ANTES de abrir a tela de seleção: com ela
+// aberta, o jogo sai de foco e a captura vem preta (ou branca).
+let pendingShot: { ok: boolean; message?: string; image?: string } | null = null;
+
+async function openRegionPicker(wait = 0) {
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  try {
+    pendingShot = await snapshot();
+  } catch (e: any) {
+    pendingShot = { ok: false, message: String(e?.message ?? e) };
+  }
+  Navigation.CloseSideMenus();
+  Navigation.Navigate(REGION_ROUTE);
+}
+
 function RegionPicker() {
   const [img, setImg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -462,23 +514,17 @@ function RegionPicker() {
   const box = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
 
-  const load = async () => {
-    setErr(null);
-    setImg(null);
-    setRect(null);
-    // espera o menu fechar para a foto não sair com ele
-    await new Promise((r) => setTimeout(r, 400));
-    try {
-      const r = await snapshot();
-      if (r?.ok && r.image) setImg(r.image);
-      else setErr(r?.message ?? "Falha ao capturar a tela");
-    } catch (e: any) {
-      setErr(String(e?.message ?? e));
-    }
-  };
   useEffect(() => {
-    load();
+    const r = pendingShot;
+    pendingShot = null;
+    if (r?.ok && r.image) setImg(r.image);
+    else setErr(r?.message ?? "Falha ao capturar a tela");
   }, []);
+  // nova foto: volta ao jogo, espera ele aparecer, fotografa e reabre
+  const load = () => {
+    Navigation.NavigateBack();
+    openRegionPicker(900);
+  };
 
   // posição do dedo/mouse em coordenadas da tela do Deck (1280x800)
   const toScreen = (e: React.PointerEvent) => {

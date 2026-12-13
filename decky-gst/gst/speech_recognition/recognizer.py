@@ -90,6 +90,23 @@ class WhisperRecognizer:
     }
 
     @staticmethod
+    def _collapse_repeats(text: str) -> str:
+        """"Desculpa, desculpa, desculpa." -> "Desculpa." e frases repetidas em
+        sequência viram uma só (alucinação típica do Whisper em música)."""
+        import re as _re
+        if not text:
+            return text
+        parts = _re.findall(r"[^.!?…]+[.!?…]*", text)
+        out = []
+        for p in parts:
+            p = p.strip()
+            if p and (not out or p.lower().strip(" .!?…") != out[-1].lower().strip(" .!?…")):
+                out.append(p)
+        text = " ".join(out)
+        # mesma palavra/expressão 3+ vezes seguidas, separada por vírgula/espaço
+        return _re.sub(r"\b(\w+(?:\s+\w+){0,3})(?:[,\s]+\1\b){2,}", r"\1", text, flags=_re.I)
+
+    @staticmethod
     def _is_hallucination(text: str) -> bool:
         t = " ".join(text.lower().split())
         if not t:
@@ -118,7 +135,7 @@ class WhisperRecognizer:
                 device=self.device,
                 compute_type=self.compute_type,
                 download_root=self.models_path,
-                cpu_threads=2,  # deixa CPU para o jogo
+                cpu_threads=3,  # medido no Deck: 3 = -25% de tempo; 4 não ganha mais
             )
             self._emit_status("Modelo Whisper carregado.")
             return self._model
@@ -142,6 +159,9 @@ class WhisperRecognizer:
                     beam_size=self.beam_size,
                     vad_filter=self.vad_filter,
                     condition_on_previous_text=False,
+                    # sem "segunda tentativa" com outras temperaturas: em música/ruído
+                    # o Whisper refazia o trecho várias vezes (segundos perdidos)
+                    temperature=0.0,
                 )
                 texts = []
                 for seg in segments:
@@ -152,8 +172,10 @@ class WhisperRecognizer:
                     lp = getattr(seg, "avg_logprob", 0.0) or 0.0
                     if nsp > self.NO_SPEECH_PROB and lp < self.LOW_LOGPROB:
                         continue
+                    if (getattr(seg, "compression_ratio", 0.0) or 0.0) > 2.4:
+                        continue  # texto repetitivo = alucinação
                     texts.append(t)
-            text = " ".join(texts).strip()
+            text = self._collapse_repeats(" ".join(texts).strip())
             # filtra alucinações comuns do Whisper em ruídos/efeitos sonoros
             if text and self._is_hallucination(text):
                 text = ""

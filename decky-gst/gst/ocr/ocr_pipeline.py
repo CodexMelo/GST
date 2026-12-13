@@ -86,6 +86,10 @@ class OCRPipeline:
         self._last_texts: dict = {}
         self._done_img: dict = {}
         self._changing_since: dict = {}
+        # gatilho opcional (modo "só quando houver voz"): função que diz se há
+        # fala agora; com ela False o OCR nem captura a tela (economiza CPU)
+        self.gate = None
+        self._force_gap: dict = {}
         self._cache: dict = {}
         self._last_subtitle: str = ""
         self._recent_subtitles: list = []
@@ -105,12 +109,6 @@ class OCRPipeline:
 
     def stop(self) -> None:
         self._stop.set()
-        try:  # encerra o processo de captura de vídeo (não gasta CPU com o OCR parado)
-            from .pipewire_grab import _pw
-            if _pw is not None:
-                _pw.close()
-        except Exception:
-            pass
         if self._thread is not None:
             self._thread.join(timeout=5.0)
         self._thread = None
@@ -146,15 +144,15 @@ class OCRPipeline:
         # da tela inteira, usada pelo mss, falha com X11 BadMatch).
         import sys
         if sys.platform.startswith("linux"):
-            # 1º: vídeo da tela do gamescope (PipeWire) — funciona em qualquer jogo,
+            # 1º: captura do próprio gamescope — funciona em qualquer jogo,
             #     inclusive tela cheia Vulkan/DirectX, onde a janela X11 sai branca.
-            from .pipewire_grab import get_pipewire_grabber
-            pw = get_pipewire_grabber()
-            if pw is not None:
-                img = pw.grab(region["x"], region["y"], region["w"], region["h"])
+            from .gamescope_grab import get_gamescope_grabber
+            gs = get_gamescope_grabber()
+            if gs is not None:
+                img = gs.grab(region["x"], region["y"], region["w"], region["h"])
                 if img is not None:
                     return img
-            # 2º: janela X11 do jogo (fora do modo jogo / sem PipeWire)
+            # 2º: janela X11 do jogo (fora do modo jogo)
             from .x11_grab import get_grabber
             g = get_grabber()
             if g is not None:
@@ -258,13 +256,26 @@ class OCRPipeline:
         while not self._stop.is_set():
             t0 = time.time()
             ocr_cfg = self.settings.get("ocr") or {}
-            interval = min(0.5, float(ocr_cfg.get("interval", 0.5)))
+            interval = min(0.25, float(ocr_cfg.get("interval", 0.25)))  # percebe o texto novo mais cedo
             threshold = float(ocr_cfg.get("min_change_threshold", 0.03))
             min_conf = float(ocr_cfg.get("min_confidence", 0.4))
             min_chars = int(ocr_cfg.get("min_chars", 2))
             min_height = int(ocr_cfg.get("min_text_height", 5))
             max_height = int(ocr_cfg.get("max_text_height", 300))
 
+            gate = self.gate
+            if gate is not None:
+                try:
+                    open_ = gate()
+                except Exception:
+                    open_ = True
+                if not open_:
+                    # sem voz: esquece o estado de "mudando" para recomeçar limpo
+                    prev_img.clear()
+                    self._changing_since.clear()
+                    self._force_gap.clear()
+                    time.sleep(0.15)
+                    continue
             for region in self.region_manager.all_enabled():
                 if self._stop.is_set():
                     break
@@ -279,13 +290,18 @@ class OCRPipeline:
                 prev_img[name] = img
                 now = time.time()
                 changing = last is None or self._differs(last, img, threshold)
+                forced = False
                 if changing:
                     since = self._changing_since.setdefault(name, now)
-                    if now - since < 3.0:
+                    # leitura forçada: 3 s; se não acha texto novo, espaça até 15 s
+                    # (combate/cenário sem legenda não gasta CPU à toa)
+                    if now - since < self._force_gap.get(name, 3.0):
                         continue
+                    forced = True
                 self._changing_since[name] = now if changing else self._changing_since.get(name, now)
                 if not changing:
                     self._changing_since.pop(name, None)
+                    self._force_gap.pop(name, None)  # tela parada: volta ao normal
                 # 2) é a mesma tela que já lemos? nada a fazer
                 if name in done_img and not self._differs(done_img[name], img, threshold):
                     continue
@@ -305,8 +321,18 @@ class OCRPipeline:
                         continue
                     if txt.isdigit() and len(txt) <= 4:
                         continue
+                    letters = [ch for ch in txt if ch.isalpha()]
+                    if not letters:  # só números/símbolos (HUD: "29.28", "90")
+                        continue
+                    if len(letters) <= 3 and txt.upper() == txt and all(ord(ch) < 0x2E80 for ch in letters):
+                        continue  # sigla solta do HUD ("SKL", "LT"); não vale para CJK
                     filtered.append(r)
                 full_text = self._join_lines(filtered)
+                if forced:
+                    nothing_new = len(full_text) < min_chars or self._similar(
+                        full_text, self._last_texts.get(name, ""))
+                    gap = self._force_gap.get(name, 3.0)
+                    self._force_gap[name] = min(15.0, gap * 2) if nothing_new else 3.0
                 if len(full_text) < min_chars:
                     # caixa de diálogo sumiu/esvaziou: apaga a legenda também
                     if self._last_texts.get(name):

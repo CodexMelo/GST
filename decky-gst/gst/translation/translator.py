@@ -141,7 +141,7 @@ class NLLBTranslator:
             self._ct2 = ctranslate2.Translator(
                 out, device="cuda" if cuda else "cpu",
                 compute_type="int8_float16" if cuda else "int8",
-                intra_threads=2,  # deixa CPU para o jogo
+                intra_threads=3,  # medido no Deck: 3 = -25% de tempo; 4 não ganha mais
             )
             return True
         except Exception as e:
@@ -218,6 +218,12 @@ class NLLBTranslator:
         return text
 
     # ------------------------------------------------------------ tradução
+    def _max_out(self, srcs) -> int:
+        """Limite de saída proporcional à frase: se o modelo "enrolar" (repetir
+        palavras), para logo em vez de gerar até 256 tokens (segundos perdidos)."""
+        n = max((len(x) for x in srcs), default=0)
+        return max(16, min(self.max_length, int(n * 2) + 10))
+
     def _generate(self, text: str, src_code: str) -> str:
         tok = self._tokenizer
         tok.src_lang = src_code
@@ -225,7 +231,7 @@ class NLLBTranslator:
             src = tok.convert_ids_to_tokens(tok.encode(text, truncation=True, max_length=self.max_length))
             res = self._ct2.translate_batch(
                 [src], target_prefix=[[self._nllb_tgt()]],
-                beam_size=self.beam_size, max_decoding_length=self.max_length,
+                beam_size=self.beam_size, max_decoding_length=self._max_out([src]),
             )
             out = res[0].hypotheses[0]
             if out and out[0] == self._nllb_tgt():
@@ -313,7 +319,7 @@ class NLLBTranslator:
                     tgt = self._nllb_tgt()
                     res = self._ct2.translate_batch(
                         srcs, target_prefix=[[tgt]] * len(srcs),
-                        beam_size=self.beam_size, max_decoding_length=self.max_length,
+                        beam_size=self.beam_size, max_decoding_length=self._max_out(srcs),
                     )
                     for i, (_, names), r in zip(todo, prot, res):
                         hyp = r.hypotheses[0]

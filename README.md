@@ -1,5 +1,7 @@
 # Game Subtitle Translator (GST)
 
+Criado por **Yggdrasi_Melo**.
+
 Aplicativo desktop para capturar o áudio de jogos no Windows, reconhecer diálogos,
 traduzir automaticamente para português brasileiro e exibir legendas em tempo real
 sobre a tela do jogo. Funciona 100% offline após o download dos modelos.
@@ -63,3 +65,11 @@ O executável será gerado em `dist/GST/` (modo pasta). No executável, a config
 ```bat
 python -m pytest
 ```
+
+## Apoie o projeto (doação voluntária)
+
+O GST é e continuará gratuito. Se ele te ajudou e você quiser apoiar o
+desenvolvimento, qualquer valor é bem-vindo — mas não é obrigatório.
+
+- **Pix:** `vmsmelo100@gmail.com` (ou o QR code em `decky-gst/pix-qrcode.png`; também aparece no plugin, em Ajuda → "Apoiar o GST")
+- **PayPal:** `melovnicius31@gmail.com`

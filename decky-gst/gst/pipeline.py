@@ -42,7 +42,7 @@ class Pipeline:
 
         self._running = False
         self._state_lock = threading.Lock()
-        self._trans_queue: "queue.Queue[tuple[str, str]]" = queue.Queue(maxsize=8)
+        self._trans_queue: "queue.Queue[tuple[str, str]]" = queue.Queue(maxsize=2)  # fala velha é descartada
         self._trans_thread: Optional[threading.Thread] = None
         self._session_stop = threading.Event()  # um evento por sessão start/stop
         self._rec_key = None
@@ -130,7 +130,8 @@ class Pipeline:
             min_seconds=rec_cfg.get("min_seconds", 1.5),
             max_seconds=rec_cfg.get("max_seconds", 5.0),
             silence_rms=rec_cfg.get("silence_rms", 0.01),
-            silence_seconds=rec_cfg.get("silence_seconds", 0.8),
+            # fim de fala percebido mais cedo (antes: até 1 s de espera)
+            silence_seconds=min(0.6, float(rec_cfg.get("silence_seconds", 0.6))),
             overlap_seconds=0.3,
             sample_rate=sample_rate,
             on_text=self._on_recognized,
@@ -139,7 +140,7 @@ class Pipeline:
         self.capture = AudioCapture(
             device_name=audio_cfg.get("device_name"),
             sample_rate=sample_rate,
-            chunk_seconds=audio_cfg.get("chunk_seconds", 0.5),
+            chunk_seconds=min(0.25, float(audio_cfg.get("chunk_seconds", 0.25))),  # pedaços menores = reação mais rápida
             max_buffer_seconds=audio_cfg.get("buffer_seconds", 30.0),
             on_chunk=self.stream.feed,
             on_error=self._error,

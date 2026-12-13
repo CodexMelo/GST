@@ -53,10 +53,10 @@ class OCREngine:
                 self._engine = PaddleOCR(use_angle_cls=True, lang=self.lang if self.lang != "auto" else "ch", show_log=False)
             else:
                 from rapidocr_onnxruntime import RapidOCR
-                # 2 núcleos: o resto fica para o jogo (o Deck tem só 4 núcleos físicos)
+                # 3 núcleos (medido: 4 não acelera mais) e prioridade baixa: o jogo vem antes
                 # det_limit_side_len=480: localizar as linhas numa imagem menor é ~2,5x
                 # mais rápido e acha as mesmas linhas; a leitura usa a imagem inteira.
-                self._engine = RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1,
+                self._engine = RapidOCR(intra_op_num_threads=3, inter_op_num_threads=1,
                                         det_limit_side_len=480)
             self._emit_status(f"OCR carregado: {self.engine_name}")
         except Exception as e:
