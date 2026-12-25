@@ -55,10 +55,3 @@ Para obtê-lo, extraia do `GST-Deck-plugin.zip` (pasta `gst/`).
   se desconecta. Por isso a captura é feita com `gamescopectl screenshot`.
 - Latência típica: OCR ~3 s por diálogo; áudio ~1-2 s após cada trecho de fala.
 
-## Apoie o projeto (doação voluntária)
-
-O GST é e continuará gratuito. Se ele te ajudou e você quiser apoiar o
-desenvolvimento, qualquer valor é bem-vindo — mas não é obrigatório.
-
-- **Pix:** `vmsmelo100@gmail.com` (ou o QR code em `pix-qrcode.png`; também aparece no plugin, em Ajuda → "Apoiar o GST")
-- **PayPal:** `melovnicius31@gmail.com`
