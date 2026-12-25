@@ -66,10 +66,3 @@ O executável será gerado em `dist/GST/` (modo pasta). No executável, a config
 python -m pytest
 ```
 
-## Apoie o projeto (doação voluntária)
-
-O GST é e continuará gratuito. Se ele te ajudou e você quiser apoiar o
-desenvolvimento, qualquer valor é bem-vindo — mas não é obrigatório.
-
-- **Pix:** `vmsmelo100@gmail.com` (ou o QR code em `decky-gst/pix-qrcode.png`; também aparece no plugin, em Ajuda → "Apoiar o GST")
-- **PayPal:** `melovnicius31@gmail.com`
